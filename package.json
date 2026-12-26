@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "node --test tests/domain.test.ts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^6.0.0",
@@ -20,11 +21,13 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "cf": "^1.4.0",
     "oxlint": "^1.98.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.1.2",

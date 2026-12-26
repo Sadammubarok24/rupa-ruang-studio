@@ -52,17 +52,25 @@ npm run preview
 
 ## Panduan Deploy Cepat (Gratis)
 
-### Opsi 1 — Vercel (Direkomendasikan)
+### Opsi 1 — Cloudflare Workers (Direkomendasikan · `cf deploy`)
+Proyek ini sudah dikonfigurasi untuk **Cloudflare Workers Static Assets** melalui [`cloudflare.config.ts`](cloudflare.config.ts) dan `@cloudflare/vite-plugin` (`notFoundHandling: "single-page-application"` + Workers Observability Logs & Traces).
+```bash
+# Login interaktif (di laptop/komputer lokal) atau set CLOUDFLARE_API_TOKEN di CI
+npx cf auth login
+npm run deploy
+```
+
+### Opsi 2 — Vercel
 1. Buka [vercel.com/new](https://vercel.com/new) dan hubungkan akun GitHub Anda.
 2. Pilih repository `rupa-ruang-studio`.
 3. Biarkan pengaturan default (`Framework Preset: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
 4. Klik **Deploy**. File `vercel.json` sudah otomatis menangani SPA routing untuk seluruh sub-halaman.
 
-### Opsi 2 — Netlify
+### Opsi 3 — Netlify
 1. Buka [app.netlify.com](https://app.netlify.com) → **Add new site** → **Import an existing project**.
 2. Pilih repository `rupa-ruang-studio`.
 3. Isi **Build command**: `npm run build` dan **Publish directory**: `dist`.
-4. Klik **Deploy site**. File `public/_redirects` otomatis disalin ke `dist/_redirects` untuk SPA routing.
+4. Klik **Deploy site**. File `public/_redirects` otomatis disalin untuk SPA routing.
 
 ---
 
