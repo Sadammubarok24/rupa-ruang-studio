@@ -70,7 +70,7 @@ npm run deploy
 1. Buka [app.netlify.com](https://app.netlify.com) → **Add new site** → **Import an existing project**.
 2. Pilih repository `rupa-ruang-studio`.
 3. Isi **Build command**: `npm run build` dan **Publish directory**: `dist`.
-4. Klik **Deploy site**. File `public/_redirects` otomatis disalin untuk SPA routing.
+4. Klik **Deploy site**. File `netlify.toml` otomatis menangani SPA routing untuk seluruh sub-halaman.
 
 ---
 
