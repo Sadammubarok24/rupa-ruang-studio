@@ -39,7 +39,8 @@ npm install
 # 2. Jalankan mode pengembangan (development server)
 npm run dev
 
-# 3. Cek lint & build produksi
+# 3. Jalankan tes unit, lint, & build produksi
+npm test
 npm run lint
 npm run build
 

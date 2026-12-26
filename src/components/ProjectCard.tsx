@@ -1,10 +1,12 @@
 import { ArrowUpRight, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { ProjectCaseStudy } from '../data/projects'
+import { PROJECTS, type ProjectCaseStudy } from '../data/projects'
 
 interface ProjectCardProps {
   project: ProjectCaseStudy
 }
+
+const TOTAL_PROJECTS_LABEL = String(PROJECTS.length).padStart(2, '0')
 
 export function ProjectCard({ project }: ProjectCardProps) {
   return (
@@ -33,7 +35,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
             )}
           </div>
           <span className="absolute bottom-3 right-3 px-2.5 py-1 bg-[#1C1A17]/80 text-[#FAF8F4] text-[11px] font-mono">
-            {project.indexNumber} / 06
+            {project.indexNumber} / {TOTAL_PROJECTS_LABEL}
           </span>
         </div>
 

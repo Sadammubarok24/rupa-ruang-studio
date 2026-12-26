@@ -44,13 +44,12 @@ export function ServicesPage() {
             {SERVICE_PACKAGES.map((pkg) => {
               const isSelected = pkg.id === selectedPkgId
               return (
-                <div
+                <article
                   key={pkg.id}
-                  onClick={() => setSelectedPkgId(pkg.id)}
-                  className={`p-7 sm:p-8 border transition-all cursor-pointer flex flex-col justify-between gap-7 ${
+                  className={`p-7 sm:p-8 border transition-all flex flex-col justify-between gap-7 ${
                     isSelected
                       ? 'bg-[#1B1917] text-[#FAF8F4] border-[#1B1917] shadow-lg'
-                      : 'bg-[#FAF8F4] text-[#1C1A17] border-[#DDD5C7] hover:border-[#1C1A17]'
+                      : 'bg-[#FAF8F4] text-[#1C1A17] border-[#DDD5C7]'
                   }`}
                 >
                   <div className="space-y-4">
@@ -121,33 +120,42 @@ export function ServicesPage() {
                     </ul>
                   </div>
 
-                  <button
-                    id={`services-select-${pkg.id}`}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      navigate('/konsultasi', {
-                        state: {
-                          selectedServiceName: pkg.name,
-                          projectType:
-                            pkg.id === 'interior'
-                              ? 'interior'
-                              : pkg.id === 'arsitektur'
-                                ? 'bangun-baru'
-                                : 'bangun-baru',
-                        },
-                      })
-                    }}
-                    className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#9E5338] text-[#FAF8F4] hover:bg-[#B26043]'
-                        : 'bg-[#1C1A17] text-[#FAF8F4] hover:bg-[#9E5338]'
-                    }`}
-                  >
-                    <span>Pilih &amp; Konsultasi Paket Ini</span>
-                    <ArrowUpRight className="w-4 h-4" />
-                  </button>
-                </div>
+                  <div className="space-y-2.5">
+                    <button
+                      id={`services-highlight-${pkg.id}`}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedPkgId(pkg.id)}
+                      className={`w-full px-4 py-2.5 text-xs font-mono uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'border-[#575048] text-[#D6CEC2] bg-[#292522]'
+                          : 'border-[#DDD5C7] text-[#5C554C] hover:border-[#1C1A17] hover:text-[#1C1A17]'
+                      }`}
+                    >
+                      {isSelected ? 'Sedang Disorot di Matriks' : 'Sorot di Matriks Perbandingan'}
+                    </button>
+                    <button
+                      id={`services-select-${pkg.id}`}
+                      type="button"
+                      onClick={() =>
+                        navigate('/konsultasi', {
+                          state: {
+                            selectedServiceName: pkg.name,
+                            projectType: pkg.id === 'interior' ? 'interior' : 'bangun-baru',
+                          },
+                        })
+                      }
+                      className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 text-sm font-medium transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#9E5338] text-[#FAF8F4] hover:bg-[#B26043]'
+                          : 'bg-[#1C1A17] text-[#FAF8F4] hover:bg-[#9E5338]'
+                      }`}
+                    >
+                      <span>Pilih &amp; Konsultasi Paket Ini</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </article>
               )
             })}
           </div>
@@ -178,14 +186,21 @@ export function ServicesPage() {
                     {SERVICE_PACKAGES.map((pkg) => (
                       <th
                         key={pkg.id}
-                        onClick={() => setSelectedPkgId(pkg.id)}
-                        className={`py-4 px-5 text-center text-xs font-mono uppercase tracking-[0.12em] cursor-pointer transition-colors ${
+                        scope="col"
+                        className={`p-0 text-center transition-colors ${
                           pkg.id === selectedPkgId
                             ? 'bg-[#1B1917] text-[#FAF8F4]'
                             : 'text-[#1C1A17] hover:bg-[#EDE7DC]'
                         }`}
                       >
-                        {pkg.name}
+                        <button
+                          type="button"
+                          aria-pressed={pkg.id === selectedPkgId}
+                          onClick={() => setSelectedPkgId(pkg.id)}
+                          className="w-full h-full py-4 px-5 text-xs font-mono uppercase tracking-[0.12em] cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#9E5338]"
+                        >
+                          {pkg.name}
+                        </button>
                       </th>
                     ))}
                   </tr>

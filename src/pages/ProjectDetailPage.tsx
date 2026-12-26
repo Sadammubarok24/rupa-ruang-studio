@@ -8,20 +8,16 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BeforeAfterSlider } from '../components/BeforeAfterSlider'
 import { FloorplanDiagram } from '../components/FloorplanDiagram'
 import { SeoHead } from '../components/SeoHead'
-import { getProjectBySlug, PROJECTS } from '../data/projects'
+import { getProjectBySlug, PROJECTS, type ProjectCaseStudy } from '../data/projects'
 
 export function ProjectDetailPage() {
   const { slug } = useParams<{ slug: string }>()
-  const navigate = useNavigate()
   const project = slug ? getProjectBySlug(slug) : undefined
-
-  const [visualMode, setVisualMode] = useState<'slider' | 'gallery'>('slider')
-  const [lightboxImage, setLightboxImage] = useState<{ src: string; caption: string } | null>(null)
 
   if (!project) {
     return (
@@ -41,6 +37,23 @@ export function ProjectDetailPage() {
       </section>
     )
   }
+
+  return <ProjectDetailContent key={project.slug} project={project} />
+}
+
+function ProjectDetailContent({ project }: { project: ProjectCaseStudy }) {
+  const navigate = useNavigate()
+  const [visualMode, setVisualMode] = useState<'slider' | 'gallery'>('slider')
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; caption: string } | null>(null)
+
+  useEffect(() => {
+    if (!lightboxImage) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxImage(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightboxImage])
 
   const currentIdx = PROJECTS.findIndex((p) => p.slug === project.slug)
   const prevProject = PROJECTS[(currentIdx - 1 + PROJECTS.length) % PROJECTS.length]
@@ -495,6 +508,7 @@ export function ProjectDetailPage() {
             <div className="flex justify-end">
               <button
                 type="button"
+                autoFocus
                 onClick={() => setLightboxImage(null)}
                 aria-label="Tutup pratinjau gambar"
                 className="p-2 bg-[#FAF8F4] text-[#1C1A17] hover:bg-[#9E5338] hover:text-[#FAF8F4] transition-colors cursor-pointer"

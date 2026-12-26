@@ -2,6 +2,8 @@ import { ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { STUDIO_OFFICES } from '../data/studio'
 
+const CURRENT_YEAR = new Date().getFullYear()
+
 export function Footer() {
   return (
     <footer className="bg-[#1B1917] text-[#E6DFD3] border-t border-[#322E2A]">
@@ -109,7 +111,10 @@ export function Footer() {
         </div>
 
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#8E8577]">
-          <p>© 2026 Rupa Ruang Studio. Proyek konsep portofolio interaktif — seluruh data bersifat fiktif.</p>
+          <p>
+            © {CURRENT_YEAR} Rupa Ruang Studio. Proyek konsep portofolio interaktif — seluruh data
+            bersifat fiktif.
+          </p>
           <p className="font-mono text-[11px] tracking-wider uppercase text-[#A59C8F]">
             STRA / IAI Registered Practice Concept
           </p>

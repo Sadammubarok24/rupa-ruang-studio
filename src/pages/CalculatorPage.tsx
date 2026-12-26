@@ -21,18 +21,34 @@ interface LocationPresetState {
 
 const AREA_PRESETS = [90, 150, 220, 320, 450]
 
+const AREA_MIN = 45
+const AREA_MAX = 800
+
+function clampArea(value: number): number {
+  if (!Number.isFinite(value)) return AREA_MIN
+  return Math.max(AREA_MIN, Math.min(AREA_MAX, Math.round(value)))
+}
+
 export function CalculatorPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const state = (location.state as LocationPresetState | null) ?? null
 
+  const initialArea = clampArea(state?.preset?.areaSqm ?? 220)
   const [projectType, setProjectType] = useState<ProjectCalcType>(
     state?.preset?.projectType ?? 'bangun-baru',
   )
-  const [areaSqm, setAreaSqm] = useState<number>(state?.preset?.areaSqm ?? 220)
+  const [areaText, setAreaText] = useState<string>(String(initialArea))
   const [floors, setFloors] = useState<1 | 2 | 3>(state?.preset?.floors ?? 2)
   const [tier, setTier] = useState<MaterialTier>(state?.preset?.tier ?? 'premium')
   const [region, setRegion] = useState<LocationRegion>(state?.preset?.region ?? 'jabodetabek')
+
+  const parsedArea = areaText.trim() === '' ? AREA_MIN : Number(areaText)
+  const areaSqm = clampArea(parsedArea)
+
+  const setAreaFromControl = (next: number) => {
+    setAreaText(String(clampArea(next)))
+  }
 
   const result = useMemo(
     () =>
@@ -48,7 +64,7 @@ export function CalculatorPage() {
 
   const handleReset = () => {
     setProjectType('bangun-baru')
-    setAreaSqm(220)
+    setAreaText('220')
     setFloors(2)
     setTier('premium')
     setRegion('jabodetabek')
@@ -134,20 +150,19 @@ export function CalculatorPage() {
 
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label htmlFor="calc-area-slider" className="text-sm font-medium text-[#433E37]">
+                  <label htmlFor="calc-area-number" className="text-sm font-medium text-[#433E37]">
                     Total Luas Bangunan / Ruang yang Dikerjakan
                   </label>
                   <div className="flex items-center gap-2">
                     <input
                       id="calc-area-number"
                       type="number"
-                      min={45}
-                      max={800}
-                      value={areaSqm}
-                      onChange={(e) => {
-                        const v = Number(e.target.value)
-                        if (!Number.isNaN(v)) setAreaSqm(Math.max(45, Math.min(800, v)))
-                      }}
+                      inputMode="numeric"
+                      min={AREA_MIN}
+                      max={AREA_MAX}
+                      value={areaText}
+                      onChange={(e) => setAreaText(e.target.value)}
+                      onBlur={() => setAreaText(String(areaSqm))}
                       className="w-24 px-3 py-1.5 bg-[#F6F3EC] border border-[#DDD5C7] font-mono text-right text-base font-medium text-[#1C1A17] focus:outline-none focus:border-[#9E5338]"
                     />
                     <span className="font-mono text-sm text-[#7B7367]">m²</span>
@@ -156,12 +171,13 @@ export function CalculatorPage() {
 
                 <input
                   id="calc-area-slider"
+                  aria-label="Geser luas bangunan dalam meter persegi"
                   type="range"
-                  min={45}
-                  max={800}
+                  min={AREA_MIN}
+                  max={AREA_MAX}
                   step={5}
                   value={areaSqm}
-                  onChange={(e) => setAreaSqm(Number(e.target.value))}
+                  onChange={(e) => setAreaFromControl(Number(e.target.value))}
                   className="arch-range"
                 />
 
@@ -171,7 +187,7 @@ export function CalculatorPage() {
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setAreaSqm(preset)}
+                      onClick={() => setAreaFromControl(preset)}
                       className={`px-2.5 py-1 text-xs font-mono border transition-colors cursor-pointer ${
                         areaSqm === preset
                           ? 'bg-[#9E5338] text-[#FAF8F4] border-[#9E5338]'

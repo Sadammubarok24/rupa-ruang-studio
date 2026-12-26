@@ -26,17 +26,18 @@ export function HomePage() {
   const [quickType, setQuickType] = useState<ProjectCalcType>('bangun-baru')
   const [quickArea, setQuickArea] = useState<number>(220)
   const [quickTier, setQuickTier] = useState<MaterialTier>('premium')
+  const quickFloors: 1 | 2 = quickArea > 180 ? 2 : 1
 
   const quickEstimate = useMemo(
     () =>
       calculateProjectEstimate({
         projectType: quickType,
         areaSqm: quickArea,
-        floors: quickArea > 180 ? 2 : 1,
+        floors: quickFloors,
         tier: quickTier,
         region: 'jabodetabek',
       }),
-    [quickType, quickArea, quickTier],
+    [quickType, quickArea, quickFloors, quickTier],
   )
 
   const activeTransformProject =
@@ -493,6 +494,7 @@ export function HomePage() {
                         preset: {
                           projectType: quickType,
                           areaSqm: quickArea,
+                          floors: quickFloors,
                           tier: quickTier,
                         },
                       },
@@ -511,6 +513,8 @@ export function HomePage() {
                         estimateSummary: quickEstimate.summaryText,
                         projectType: quickType,
                         areaSqm: quickArea,
+                        budgetRange: `${formatRupiahCompact(quickEstimate.minTotal)} – ${formatRupiahCompact(quickEstimate.maxTotal)}`,
+                        region: 'jabodetabek',
                       },
                     })
                   }

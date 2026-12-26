@@ -98,6 +98,7 @@ export const CALC_REGIONS: {
 ]
 
 export function calculateProjectEstimate(input: CalculatorInput): CalculatorResult {
+  const safeArea = Math.max(1, Number.isFinite(input.areaSqm) ? Math.round(input.areaSqm) : 1)
   const typeObj = CALC_PROJECT_TYPES.find((t) => t.id === input.projectType) ?? CALC_PROJECT_TYPES[0]
   const tierObj = CALC_TIERS.find((t) => t.id === input.tier) ?? CALC_TIERS[1]
   const regionObj = CALC_REGIONS.find((r) => r.id === input.region) ?? CALC_REGIONS[0]
@@ -111,16 +112,16 @@ export function calculateProjectEstimate(input: CalculatorInput): CalculatorResu
   const ratePerSqmMin = Math.round((rawRate * 0.92) / 100000) * 100000
   const ratePerSqmMax = Math.round((rawRate * 1.1) / 100000) * 100000
 
-  const minTotal = ratePerSqmMin * input.areaSqm
-  const maxTotal = ratePerSqmMax * input.areaSqm
+  const minTotal = ratePerSqmMin * safeArea
+  const maxTotal = ratePerSqmMax * safeArea
 
   // Realistic duration formula
   const baseMonths =
     input.projectType === 'bangun-baru'
-      ? 6 + input.areaSqm / 75 + (input.floors - 1) * 1.5
+      ? 6 + safeArea / 75 + (input.floors - 1) * 1.5
       : input.projectType === 'renovasi'
-        ? 3.5 + input.areaSqm / 85 + (input.floors - 1) * 0.8
-        : 2 + input.areaSqm / 95
+        ? 3.5 + safeArea / 85 + (input.floors - 1) * 0.8
+        : 2 + safeArea / 95
 
   const durationMinMonths = Math.max(2, Math.round(baseMonths))
   const durationMaxMonths = durationMinMonths + (input.projectType === 'bangun-baru' ? 2 : 1)
@@ -149,7 +150,7 @@ export function calculateProjectEstimate(input: CalculatorInput): CalculatorResu
     colorClass: w.colorClass,
   }))
 
-  const summaryText = `${typeObj.label} · ${input.areaSqm} m² (${input.floors} lantai) · Kelas ${tierObj.label} · ${regionObj.label} — Estimasi ${formatRupiahCompact(minTotal)} s.d. ${formatRupiahCompact(maxTotal)} (±${durationMinMonths}–${durationMaxMonths} bulan)`
+  const summaryText = `${typeObj.label} · ${safeArea} m² (${input.floors} lantai) · Kelas ${tierObj.label} · ${regionObj.label} — Estimasi ${formatRupiahCompact(minTotal)} s.d. ${formatRupiahCompact(maxTotal)} (±${durationMinMonths}–${durationMaxMonths} bulan)`
 
   return {
     minTotal,
@@ -172,7 +173,8 @@ export function formatRupiahFull(amount: number): string {
 }
 
 export function formatRupiahCompact(amount: number): string {
-  if (amount >= 1_000_000_000) {
+  if (!Number.isFinite(amount) || amount <= 0) return 'Rp 0'
+  if (amount >= 999_500_000) {
     const val = (amount / 1_000_000_000).toFixed(2).replace('.', ',')
     return `Rp ${val} M`
   }

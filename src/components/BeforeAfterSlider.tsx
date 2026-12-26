@@ -30,6 +30,7 @@ export function BeforeAfterSlider({
     const el = containerRef.current
     if (!el) return
     const rect = el.getBoundingClientRect()
+    if (rect.width <= 0) return
     const pct = ((clientX - rect.left) / rect.width) * 100
     setPosition(Math.max(2, Math.min(98, pct)))
   }, [])
@@ -47,7 +48,9 @@ export function BeforeAfterSlider({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (dragging) {
-      e.currentTarget.releasePointerCapture(e.pointerId)
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
       setDragging(false)
     }
   }

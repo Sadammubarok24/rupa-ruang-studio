@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Calendar,
@@ -8,10 +9,11 @@ import {
   MessageSquareText,
   Sparkles,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { SeoHead } from '../components/SeoHead'
 import { CALC_PROJECT_TYPES, type ProjectCalcType } from '../utils/calculator'
+import { generateUpcomingWeekdays } from '../utils/schedule'
 
 interface ConsultationPrefillState {
   estimateSummary?: string
@@ -31,28 +33,24 @@ const CONSULTATION_METHODS = [
 ]
 
 const TIME_SLOTS = ['10:00 WIB', '13:30 WIB', '16:00 WIB']
+const CURRENT_YEAR = new Date().getFullYear()
 
-function generateUpcomingWeekdays(): { value: string; label: string; dayName: string }[] {
-  const days: { value: string; label: string; dayName: string }[] = []
-  const formatterDay = new Intl.DateTimeFormat('id-ID', { weekday: 'short' })
-  const formatterDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' })
-
-  const cursor = new Date()
-  cursor.setDate(cursor.getDate() + 1)
-
-  while (days.length < 8) {
-    const dow = cursor.getDay()
-    if (dow !== 0) {
-      // Monday - Saturday
-      days.push({
-        value: cursor.toISOString().slice(0, 10),
-        dayName: formatterDay.format(cursor),
-        label: formatterDate.format(cursor),
-      })
-    }
-    cursor.setDate(cursor.getDate() + 1)
+function fallbackCopyText(text: string): boolean {
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.top = '-9999px'
+  document.body.appendChild(textarea)
+  textarea.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
   }
-  return days
+  document.body.removeChild(textarea)
+  return ok
 }
 
 export function ConsultationPage() {
@@ -62,8 +60,9 @@ export function ConsultationPage() {
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [submitted, setSubmitted] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [bookingCode, setBookingCode] = useState('')
+  const copyTimerRef = useRef<number | null>(null)
 
   // Form state
   const [projectType, setProjectType] = useState<ProjectCalcType>(
@@ -80,6 +79,7 @@ export function ConsultationPage() {
   const [budgetRange, setBudgetRange] = useState(
     prefill?.budgetRange ?? 'Rp 1,5 M – Rp 3 M',
   )
+  const [attachedEstimate, setAttachedEstimate] = useState(prefill?.estimateSummary ?? '')
   const [methodId, setMethodId] = useState(CONSULTATION_METHODS[0].id)
   const [selectedDate, setSelectedDate] = useState(upcomingDates[1]?.value ?? upcomingDates[0].value)
   const [selectedSlot, setSelectedSlot] = useState(TIME_SLOTS[0])
@@ -95,28 +95,40 @@ export function ConsultationPage() {
   )
   const [formError, setFormError] = useState('')
 
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
+  }, [])
+
   const projectTypeLabel =
     CALC_PROJECT_TYPES.find((p) => p.id === projectType)?.label ?? 'Bangun Baru'
   const methodObj =
     CONSULTATION_METHODS.find((m) => m.id === methodId) ?? CONSULTATION_METHODS[0]
   const dateObj = upcomingDates.find((d) => d.value === selectedDate) ?? upcomingDates[0]
 
-  const prefillEstimateSummary = prefill?.estimateSummary
-
   const whatsappPreviewText = useMemo(() => {
+    const cleanCity = city.trim()
+    const cleanArea = areaSqm.trim()
+    const cleanEmail = email.trim()
     const lines = [
       `Halo Tim Rupa Ruang Studio,`,
       ``,
-      `Saya *${fullName || 'Calon Klien'}* ingin menjadwalkan sesi konsultasi proyek:`,
-      `• Kode Simulasi: ${bookingCode || 'RR-2026-DRAFT'}`,
+      `Saya *${fullName.trim() || 'Calon Klien'}* ingin menjadwalkan sesi konsultasi proyek:`,
+      `• Kode Simulasi: ${bookingCode || `RR-${CURRENT_YEAR}-DRAFT`}`,
       `• Jenis Proyek: ${projectTypeLabel}`,
-      `• Lokasi & Luas: ${city} (±${areaSqm} m²)`,
+      `• Lokasi & Luas: ${cleanCity} (±${cleanArea} m²)`,
       `• Kisaran Anggaran: ${budgetRange}`,
       `• Metode Pertemuan: ${methodObj.label}`,
       `• Usulan Jadwal: ${dateObj.dayName}, ${dateObj.label} pukul ${selectedSlot}`,
     ]
-    if (prefillEstimateSummary) {
-      lines.push(`• Lampiran Kalkulator: ${prefillEstimateSummary}`)
+    if (cleanEmail) {
+      lines.push(`• Email: ${cleanEmail}`)
+    }
+    if (attachedEstimate) {
+      lines.push(`• Lampiran Kalkulator: ${attachedEstimate}`)
     }
     if (notes.trim()) {
       lines.push(`• Catatan Tambahan: ${notes.trim()}`)
@@ -134,31 +146,62 @@ export function ConsultationPage() {
     dateObj.dayName,
     dateObj.label,
     selectedSlot,
-    prefillEstimateSummary,
+    email,
+    attachedEstimate,
     notes,
   ])
 
+  const validateStep1 = (): boolean => {
+    if (!city.trim()) {
+      setFormError('Mohon isi Kota / Area Lokasi proyek pada Langkah 01.')
+      setStep(1)
+      return false
+    }
+    const parsedArea = Number(areaSqm)
+    if (!areaSqm.trim() || !Number.isFinite(parsedArea) || parsedArea < 25 || parsedArea > 2000) {
+      setFormError('Mohon isi Perkiraan Luas antara 25 hingga 2000 m² pada Langkah 01.')
+      setStep(1)
+      return false
+    }
+    return true
+  }
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!validateStep1()) return
+
     if (!fullName.trim() || !phone.trim()) {
       setFormError('Mohon isi Nama Lengkap dan Nomor WhatsApp untuk melihat simulasi konfirmasi.')
       return
     }
     setFormError('')
     const randomNum = Math.floor(1000 + Math.random() * 9000)
-    setBookingCode(`RR-2026-${randomNum}`)
+    setBookingCode(`RR-${CURRENT_YEAR}-${randomNum}`)
+    setCopyStatus('idle')
     setSubmitted(true)
   }
 
   const handleCopyWhatsApp = async () => {
-    try {
-      await navigator.clipboard.writeText(whatsappPreviewText)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
-    } catch {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
+    let copiedOk = false
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(whatsappPreviewText)
+        copiedOk = true
+      } catch {
+        copiedOk = fallbackCopyText(whatsappPreviewText)
+      }
+    } else {
+      copiedOk = fallbackCopyText(whatsappPreviewText)
     }
+
+    setCopyStatus(copiedOk ? 'copied' : 'failed')
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current)
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyStatus('idle')
+      copyTimerRef.current = null
+    }, 3000)
   }
 
   return (
@@ -188,7 +231,7 @@ export function ConsultationPage() {
       <section className="py-12 lg:py-16 bg-[#F6F3EC]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           {/* Prefill notification banner */}
-          {(prefill?.estimateSummary || prefill?.referenceProject || prefill?.selectedServiceName) &&
+          {(attachedEstimate || prefill?.referenceProject || prefill?.selectedServiceName) &&
             !submitted && (
               <div className="bg-[#FAF8F4] border border-[#9E5338] p-4 sm:p-5 flex items-start gap-3">
                 <Sparkles className="w-4 h-4 text-[#9E5338] shrink-0 mt-0.5" />
@@ -197,10 +240,10 @@ export function ConsultationPage() {
                     Data proyek otomatis terisi dari sesi sebelumnya:
                   </strong>
                   <span>
-                    {prefill.estimateSummary ??
-                      (prefill.referenceProject
+                    {attachedEstimate ||
+                      (prefill?.referenceProject
                         ? `Referensi studi kasus: ${prefill.referenceProject}`
-                        : `Paket pilihan: ${prefill.selectedServiceName}`)}
+                        : `Paket pilihan: ${prefill?.selectedServiceName}`)}
                   </span>
                 </div>
               </div>
@@ -218,7 +261,10 @@ export function ConsultationPage() {
                   <button
                     key={s.num}
                     type="button"
-                    onClick={() => setStep(s.num)}
+                    onClick={() => {
+                      setFormError('')
+                      setStep(s.num)
+                    }}
                     className={`py-4 px-3 sm:px-6 text-left border-r last:border-r-0 border-[#DDD5C7] transition-colors cursor-pointer ${
                       step === s.num
                         ? 'bg-[#1C1A17] text-[#FAF8F4]'
@@ -252,7 +298,10 @@ export function ConsultationPage() {
                           <button
                             key={t.id}
                             type="button"
-                            onClick={() => setProjectType(t.id)}
+                            onClick={() => {
+                              setProjectType(t.id)
+                              setAttachedEstimate('')
+                            }}
                             className={`p-4 border text-left transition-colors cursor-pointer ${
                               projectType === t.id
                                 ? 'bg-[#1C1A17] text-[#FAF8F4] border-[#1C1A17]'
@@ -278,13 +327,16 @@ export function ConsultationPage() {
                           htmlFor="consult-city"
                           className="block text-xs font-mono uppercase tracking-[0.14em] text-[#5C554C]"
                         >
-                          Kota / Area Lokasi
+                          Kota / Area Lokasi *
                         </label>
                         <input
                           id="consult-city"
                           type="text"
                           value={city}
-                          onChange={(e) => setCity(e.target.value)}
+                          onChange={(e) => {
+                            setCity(e.target.value)
+                            setFormError('')
+                          }}
                           placeholder="Mis. Kemang, Jakarta Selatan"
                           className="w-full px-3.5 py-3 bg-[#F6F3EC] border border-[#DDD5C7] text-sm text-[#1C1A17] focus:outline-none focus:border-[#9E5338]"
                         />
@@ -295,7 +347,7 @@ export function ConsultationPage() {
                           htmlFor="consult-area"
                           className="block text-xs font-mono uppercase tracking-[0.14em] text-[#5C554C]"
                         >
-                          Perkiraan Luas (m²)
+                          Perkiraan Luas (m²) *
                         </label>
                         <input
                           id="consult-area"
@@ -303,7 +355,11 @@ export function ConsultationPage() {
                           min={25}
                           max={2000}
                           value={areaSqm}
-                          onChange={(e) => setAreaSqm(e.target.value)}
+                          onChange={(e) => {
+                            setAreaSqm(e.target.value)
+                            setAttachedEstimate('')
+                            setFormError('')
+                          }}
                           className="w-full px-3.5 py-3 bg-[#F6F3EC] border border-[#DDD5C7] font-mono text-sm text-[#1C1A17] focus:outline-none focus:border-[#9E5338]"
                         />
                       </div>
@@ -318,7 +374,10 @@ export function ConsultationPage() {
                         <select
                           id="consult-budget"
                           value={budgetRange}
-                          onChange={(e) => setBudgetRange(e.target.value)}
+                          onChange={(e) => {
+                            setBudgetRange(e.target.value)
+                            setAttachedEstimate('')
+                          }}
                           className="w-full px-3.5 py-3 bg-[#F6F3EC] border border-[#DDD5C7] text-sm text-[#1C1A17] focus:outline-none focus:border-[#9E5338] cursor-pointer"
                         >
                           {prefill?.budgetRange && (
@@ -335,11 +394,22 @@ export function ConsultationPage() {
                       </div>
                     </div>
 
+                    {formError && (
+                      <p role="alert" className="text-sm text-[#9E5338] font-medium">
+                        {formError}
+                      </p>
+                    )}
+
                     <div className="flex justify-end pt-4 border-t border-[#EAE3D7]">
                       <button
                         id="consult-next-step-2"
                         type="button"
-                        onClick={() => setStep(2)}
+                        onClick={() => {
+                          if (validateStep1()) {
+                            setFormError('')
+                            setStep(2)
+                          }
+                        }}
                         className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#1C1A17] text-[#FAF8F4] text-sm font-medium hover:bg-[#9E5338] transition-colors cursor-pointer"
                       >
                         <span>Lanjut Pilih Jadwal</span>
@@ -470,7 +540,10 @@ export function ConsultationPage() {
                           type="text"
                           required
                           value={fullName}
-                          onChange={(e) => setFullName(e.target.value)}
+                          onChange={(e) => {
+                            setFullName(e.target.value)
+                            setFormError('')
+                          }}
                           placeholder="Contoh: Aditya Pratama"
                           className="w-full px-3.5 py-3 bg-[#F6F3EC] border border-[#DDD5C7] text-sm text-[#1C1A17] focus:outline-none focus:border-[#9E5338]"
                         />
@@ -488,7 +561,10 @@ export function ConsultationPage() {
                           type="tel"
                           required
                           value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
+                          onChange={(e) => {
+                            setPhone(e.target.value)
+                            setFormError('')
+                          }}
                           placeholder="Contoh: 0812-3456-7890"
                           className="w-full px-3.5 py-3 bg-[#F6F3EC] border border-[#DDD5C7] font-mono text-sm text-[#1C1A17] focus:outline-none focus:border-[#9E5338]"
                         />
@@ -583,8 +659,14 @@ export function ConsultationPage() {
                 <dl className="divide-y divide-[#EAE3D7] border-y border-[#EAE3D7] text-sm">
                   <div className="py-3 flex justify-between gap-4">
                     <dt className="text-[#7B7367]">Nama Pemohon</dt>
-                    <dd className="font-medium text-[#1C1A17] text-right">{fullName}</dd>
+                    <dd className="font-medium text-[#1C1A17] text-right">{fullName.trim()}</dd>
                   </div>
+                  {email.trim() && (
+                    <div className="py-3 flex justify-between gap-4">
+                      <dt className="text-[#7B7367]">Email</dt>
+                      <dd className="font-mono text-xs text-[#1C1A17] text-right">{email.trim()}</dd>
+                    </div>
+                  )}
                   <div className="py-3 flex justify-between gap-4">
                     <dt className="text-[#7B7367]">Jenis Proyek</dt>
                     <dd className="font-medium text-[#1C1A17] text-right">{projectTypeLabel}</dd>
@@ -592,7 +674,7 @@ export function ConsultationPage() {
                   <div className="py-3 flex justify-between gap-4">
                     <dt className="text-[#7B7367]">Lokasi &amp; Luas</dt>
                     <dd className="font-mono text-xs text-[#1C1A17] text-right">
-                      {city} · ±{areaSqm} m²
+                      {city.trim()} · ±{areaSqm.trim()} m²
                     </dd>
                   </div>
                   <div className="py-3 flex justify-between gap-4">
@@ -645,9 +727,9 @@ export function ConsultationPage() {
                   </div>
 
                   {/* Chat Bubble */}
-                  <div className="bg-[#253129] border border-[#364A3D] p-5 text-xs sm:text-sm text-[#E9F2EC] leading-relaxed whitespace-pre-line font-sans">
+                  <div className="bg-[#253129] border border-[#364A3D] p-5 text-xs sm:text-sm text-[#E9F2EC] leading-relaxed whitespace-pre-line font-sans select-all">
                     {whatsappPreviewText}
-                    <span className="block text-right font-mono text-[10px] text-[#98B4A1] mt-3">
+                    <span className="block text-right font-mono text-[10px] text-[#98B4A1] mt-3 select-none">
                       Terbentuk otomatis · Siap kirim
                     </span>
                   </div>
@@ -660,10 +742,15 @@ export function ConsultationPage() {
                     onClick={handleCopyWhatsApp}
                     className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 bg-[#FAF8F4] text-[#1C1A17] text-sm font-medium hover:bg-[#9E5338] hover:text-[#FAF8F4] transition-colors cursor-pointer"
                   >
-                    {copied ? (
+                    {copyStatus === 'copied' ? (
                       <>
                         <Check className="w-4 h-4 text-[#354539]" />
                         <span>Format Pesan Tersalin ke Clipboard</span>
+                      </>
+                    ) : copyStatus === 'failed' ? (
+                      <>
+                        <AlertCircle className="w-4 h-4 text-[#9E5338]" />
+                        <span>Gagal Menyalin Otomatis — Blok &amp; Salin Teks di Atas</span>
                       </>
                     ) : (
                       <>
